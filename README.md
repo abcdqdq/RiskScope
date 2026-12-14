@@ -1,92 +1,75 @@
 # RiskScope | Financial Data Analytics & Risk Dashboard
 
-**当两个投资组合长期表现都不错，市场压力会让两者的风险差异变得更明显吗？**
+[中文说明](README.zh-CN.md) · [English research note](output/research-en.pdf) · [中文简报](output/brief.pdf) · [Download dashboard and code](https://github.com/abcdqdq/RiskScope/archive/refs/heads/main.zip)
 
-本项目以 2000–2025 年美国股票市场 6,539 个交易日为样本。A 将资金平分给 12 个行业，B 平分给商业设备、金融和能源。两组都按日恢复等权。研究单位是市值加权的股票行业组合，不能据此识别个股持仓。
+**Two portfolios earned about 9% a year. One took two years longer to recover its previous peak.** RiskScope compares a portfolio of 12 US industries with an equally weighted mix of business equipment, finance and energy across 6,539 trading days from 2000 to 2025.
 
-[**下载交互预览**](https://github.com/abcdqdq/RiskScope/raw/refs/heads/main/output/Preview.html)　·　[**一页简报**](output/brief.pdf)　·　[**研究报告**](output/research.pdf)
+**Try it offline.** [Download the ZIP](https://github.com/abcdqdq/RiskScope/archive/refs/heads/main.zip), extract it and open `output/Preview.html` in a browser. Switch between English and Chinese in the header. No installation or network connection is needed to explore the preview.
 
-![RiskScope 组合风险总览](docs/dashboard.png)
+[![RiskScope portfolio overview with daily risk measures and a month-end growth chart](docs/dashboard-en.png)](https://github.com/abcdqdq/RiskScope/archive/refs/heads/main.zip)
 
-## 从这里开始
+## Why the difference mattered
 
-| 文件 | 用途 |
-|---|---|
-| [交互预览](output/Preview.html) | 下载后在浏览器打开，无需安装。时间序列仅显示月末观测，指标用每日数据计算。 |
-| [决策简报](output/brief.pdf) | 一页 A4。用 10 万美元的损失和收复前高的时间说明风险差异。 |
-| [研究报告](output/research.pdf) | 四页 A4。研究设计、时间序列推断、风险归因和外推边界。 |
-| [答辩提纲](docs/defense.md) | 五分钟讲解顺序、可复核的反例及常见方法问题。 |
-| [数据字典](docs/data.md) | 数据源、字段、时点处理和质量检查。 |
-| [方法](docs/inference.md) · [检验结果](docs/results.md) · [全组合验证](docs/universe.md) | 推断细节、稳健性和时间切分。 |
+Both portfolios hit their deepest trough on 9 March 2009. A regained its old peak on 18 January 2011. B took until 22 January 2013. For investors with a spending deadline, the recovery dates tell a story that annualised returns miss.
 
-## 主要证据
-
-| 历史指标 | A 十二行业 | B 三行业 | 美国股票市场 |
+| 2000–2025 | A · 12 industries | B · 3 industries | US market |
 |---|---:|---:|---:|
-| 复合年化收益 | 9.02% | 9.22% | 8.31% |
-| 年化波动率 | 18.60% | 22.93% | 19.66% |
-| 最大回撤 | −53.98% | −58.33% | −54.57% |
-| 平静期年化波动率 | 9.15% | 11.30% | 9.47% |
-| 高压期年化波动率 | 33.14% | 40.72% | 34.58% |
+| Compound annual return | 9.02% | 9.22% | 8.31% |
+| Maximum drawdown | −53.98% | −58.33% | −54.57% |
+| Annualised volatility | 18.60% | 22.93% | 19.66% |
+| Volatility in calm markets | 9.15% | 11.30% | 9.47% |
+| Volatility under stress | 33.14% | 40.72% | 34.58% |
 
-上一交易日 VIX 低于 15 为平静，达到 25 为高压。高压与平静的波动率差之差为 **+5.44 个百分点**，配对循环区块重抽样 95% 区间为 **[+4.07, +6.73]**。相对波动倍率从 1.235 变为 1.229，变化比值区间覆盖 1。两个组合的波动同步放大，绝对差距更明显。所有差值均由未舍入数值计算。
+A prior VIX close below 15 defines a calm day. A reading of 25 or more defines stress. The volatility gap between B and A increased by **5.44 percentage points** from calm to stress. A paired block bootstrap puts the 95% interval at 4.07 to 6.73 points. The volatility ratio stayed near 1.23 in both regimes. The two portfolios could have scaled up proportionally.
 
-B 在看过历史收益后选定。把与 A 的全期年化收益距离不超过 0.50 个百分点定义为相近，220 种三行业搭配中有 80 种入选，仅 40 种的有符号波动差上升。B 排第 3，属于突出案例。这个研究识别的是**一种可能性**，行业数量、行业构成与共同市场冲击的因果作用无法单独确定。
+## Explore the evidence
 
-## 如何探索仪表盘
+1. **Overview** · Choose 2007–2013 and select Drawdown. The preview plots month-end observations. Daily closes determine the maximum drawdown and recovery dates, so the chart can miss a mid-month low.
+2. **Regimes** · Compare rising and falling Treasury yields. Each portfolio has its own 63 worst stress days in the full sample. Only 53 dates overlap.
+3. **Attribution** · Switch portfolios to compare risk contributions and correlation matrices. Higher individual industry volatility contributed +6.03 points to the change in the gap. Correlations offset 0.59 points.
+4. **Portfolios** · Compare all 220 three-industry mixes. At a return tolerance of ±0.50 percentage points relative to A, 80 qualified. Toggle **Signed gap** and **Distance** to see why they give different counts.
 
-1. **风险总览**　切到 2007–2013 年和「回撤」，对照两组恢复日期。切回全样本后可以加入美股基准。切换日期会重新计算净值、峰值、波动和尾损。其余页面始终研究完整 26 年。
-2. **市场状态**　切换利率上行和下行，比较 B 减 A 的波动率差和尾部损失差。下方区块推断与敏感性表固定为全期研究结果。
-3. **风险归因**　选择高压和 B，查看金融的风险贡献。再切回 A 查看相关矩阵与有效行业数。末表把波动差拆分为行业波动和行业相关性两部分。
-4. **组合检验**　改变收益容差，指向散点查看行业。表格按有符号差值变化排序。导出文件包含全部 220 组及匹配标识。在本地构建的完整版中，其他页面还可导出当前筛选后的日频数据。小数 0.01 表示 1%。
+| Question | Definition, with gap = three-industry volatility minus A | Full sample | Later period¹ |
+|---|---|---:|---:|
+| Did volatility rise more than A’s? | Stress gap exceeds calm gap | 40 / 80 | 16 / 36 |
+| Did the portfolios move further apart? | Absolute stress gap exceeds absolute calm gap | 68 / 80 | 29 / 36 |
 
-## 复现
+¹ The later period evaluates 2013–2025 using only the 36 portfolios selected on 2000–2012 returns. Only five still matched returns. B was chosen retrospectively and did not qualify in the early period. The estimates illustrate an observed contrast. They cannot isolate a causal effect of industry count or establish equal expected returns.
 
-分析采用 Python 3.12、NumPy 2.3.5、pandas 2.2.3 和 Python 自带的 SQLite。建议在解压后的项目根目录执行。公开仓库仅提供汇总结果、月末曲线和源代码。首次运行请联网获取公开数据，之后可以离线重建。下载前请查看[数据来源与使用说明](docs/data.md)。
+## Reproduce the study
+
+Tested with Python 3.12, NumPy 2.3.5, pandas 2.2.3 and SQLite. From the extracted project directory, run the following commands.
 
 ```bash
 python -m venv .venv
-# macOS / Linux
 source .venv/bin/activate
-# Windows PowerShell 请改用 .venv\Scripts\Activate.ps1
+# Windows PowerShell users can activate with .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python run.py --download
 ```
 
-运行后在本地打开 `output/RiskScope.html` 查看完整日频仪表盘。原始数据、数据库和该文件均已加入 Git 忽略规则。
+Open `output/RiskScope.html` for daily charts and data exports. Subsequent runs of `python run.py` reuse local inputs. The public version excludes source files, the database and embedded daily series. Data vendors may revise history. The PDF files represent the published research snapshot.
 
-默认命令顺序为数据清洗、分析、推断、枚举、16 项测试、报告 HTML 与离线仪表盘构建。PDF 是发布快照。重建时仅在简报 HTML 的哈希仍匹配时复用 PDF，否则仪表盘内下载 HTML 简报。若重新下载数据，原作者可能修订历史值，需核对文稿中按本次快照撰写的解释和数字。
+| Stage | Implementation |
+|---|---|
+| Download and validate | [Python ETL](etl.py), [SQLite schema](sql/schema.sql), [as-of joins and lags](sql/panel.sql) |
+| Measure risk | [Portfolio paths and attribution](research.py), [independent SQL checks](sql/risk_check.sql) |
+| Quantify uncertainty | [Paired block bootstrap and three-factor HAC regressions](inference.py) |
+| Check selection bias | [Combinations and time split](universe.py), [all results](output/universe.csv) |
+| Build and verify | [Monthly preview](preview.py), [dashboard](dashboard.py), [tests](tests), [browser checks](check_ui.py) |
 
-可选命令如下。
+To rebuild print-ready PDFs and run optional browser checks, install Chromium and the Noto Sans CJK SC font for Chinese text. The following commands use Playwright's local Chromium installation when no system Chromium is available.
 
 ```bash
-# 后续使用本地已下载数据离线重建
-python run.py
-
-# 仅复核数值结果
-python -m unittest discover -s tests -v
-
-# 重建 PDF 并嵌入仪表盘，需要中文字体及 Chromium
 python -m pip install -r requirements-pdf.txt
-# 已有名为 chromium 的系统可执行文件时可跳过下一行
 python -m playwright install chromium
 python run.py --pdf
+python check_ui.py --preview
 python check_ui.py
 ```
 
-PDF 用 Noto Sans CJK SC 排版。不同字体可能改变换行，脚本会检查页脚留白。浏览器测试为原始研究版本编写，使用 Playwright 的离线模式，截图写到系统临时目录。在线更新后应按新数据检查快照断言。
+## Data and scope
 
-## 可审计的计算路径
+The [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) provides value-weighted industry portfolios and market factors. [Cboe](https://www.cboe.com/tradable_products/vix/vix_historical_data/) supplies VIX closes. [FRED](https://fred.stlouisfed.org/series/DGS10) supplies 10-year US Treasury yields. The rate filter uses the 63-trading-day change lagged two sessions. The main comparison rebalances across industries daily and reports nominal USD returns before costs and taxes. [Implementation checks](output/implementation.csv) vary costs and rebalancing frequency.
 
-| 程序 | 输入与产物 |
-|---|---|
-| `etl.py`、`sql/schema.sql`、`sql/panel.sql` | 四份原始数据 → `data/risk.db`。数据来源与 SHA-256 见 `sources`，前填审计见 `quality`，研究面板见 `panel`。 |
-| `research.py` | `data/returns.csv`、`output/summary.json`、`output/implementation.csv`。其中 `dy` 为滞后两日美债利率的 63 日变化，单位为百分点。 |
-| `sql/risk_check.sql` | 直接从数据库按状态计算年化方差及最差 5% 的平均损失，独立核验 Python。 |
-| `inference.py` | 固定随机种子 20261213，5、20、60 日区块各抽 3,000 次。输出 `output/inference.json` 与 `docs/results.md`。 |
-| `universe.py` | 全部三行业组合、两段时间验证和收益容差敏感性。详见 `output/universe.csv`。 |
-| `reports.py`、`dashboard.py`、`ui/` | 从模型结果生成两份报告和一个无需外部脚本的 HTML 应用。 |
-
-交易成本的敏感性分析在每日或每月末恢复目标权重。盘后漂移权重为 wᵢ(1+rᵢ)/(1+rₚ)，买卖双向成交额按漂移权重与目标权重之差的绝对值求和。对每美元成交额扣 0 或 10 个基点，忽略初始建仓及期末清算。此假设不覆盖行业组合内部换股、市场冲击或税收。
-
-**用途与限制**　主研究为美元名义毛收益的历史模拟。行业组合本身是研究序列，未必可直接交易。数据文件权利归各提供方，公开再分发前应核对授权。此仓库不分发第三方原始数据。研究结果不构成收益保证或投资建议。
+[Chinese research report](output/research.pdf) · [Data dictionary](docs/data.md) · [Statistical methods](docs/inference.md) · [Portfolio comparisons](docs/universe.md)

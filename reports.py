@@ -17,6 +17,25 @@ a,b=s['full']['a'],s['full']['b']
 inf=f['main']
 u=pd.read_csv(OUT/'universe.csv')
 matched=u[u.matched]
+early=u[u.early_matched]
+ret=pd.read_csv('data/returns.csv',index_col='date',parse_dates=True,
+                usecols=['date','a','b','vix_lag'])
+stress=ret.loc[ret.vix_lag>=25]
+tail_n=int(np.ceil(.05*len(stress)))
+# As in research.risk, ties are resolved in chronological order.
+tail_days=[stress[k].nsmallest(tail_n).index for k in 'ab']
+overlap=len(tail_days[0].intersection(tail_days[1]))
+
+
+def gap_counts(group, prefix=''):
+    # Count a directional shift and a change in distance separately.
+    high=group[prefix+'gap_high']
+    low=group[prefix+'gap_low']
+    return int((high>low).sum()), int((high.abs()>low.abs()).sum())
+
+
+signed, farther=gap_counts(matched)
+late_signed, late_farther=gap_counts(early,'late_')
 impl=pd.read_csv(OUT/'implementation.csv')
 A,B='#008575','#d95e29'
 colors=[A,B]
@@ -63,8 +82,8 @@ def table(head,rows,focus=-1):
     return '<table><tr>'+cells(head,'th')+'</tr>'+''.join('<tr class="'+('key' if j==focus else '')+'">'+cells(row,'td')+'</tr>' for j,row in enumerate(rows))+'</table>'
 def page(i,title,body):
     heading='研究简报　 /　 美股组合　 2000 – 2025' if not i else '研究方法与证据　 /　 '+title
-    foot='来源　Kenneth R. French Data Library、Cboe VIX、FRED DGS10　｜　2000 – 2025 年，6,539 个交易日。'
-    foot+='<br>以昨日 VIX 收盘分组，低于 15 为平静，达到 25 为高压。按日等权再平衡，美元收益未扣税费。' if not i else '<br>Financial Data Analytics &amp; Risk Dashboard　 /　 美国行业组合的状态风险研究'
+    foot=f'来源　Kenneth R. French Data Library、Cboe VIX、FRED DGS10　｜　2000 – 2025 年，{len(ret):,} 个交易日。'
+    foot+='<br>按前一交易日 VIX 收盘分组，低于 15 为平静，达到 25 为高压。每日恢复等权，美元收益未扣税费。' if not i else '<br>Financial Data Analytics &amp; Risk Dashboard　 /　 美国行业组合的状态风险研究'
     return f'<article><header>{logo}<span>{heading}</span></header><main>{body}</main><footer><span>{foot}</span><b>{i or 1} / {4 if i else 1}</b></footer></article>'
 def bars():
     out=''
@@ -76,24 +95,23 @@ def bars():
 
 def brief():
     head=f"""<h1>年化收益相差 {100*(b['cagr']-a['cagr']):.2f} 个百分点，重返前高却相差两年</h1>
-    <p class="lead">过去 26 年，把资金平分到美国十二个行业，和只投商业设备、金融、能源三个行业，年化收益都在 9% 左右。但在市场承压时，三行业组合的波动更大，最差日子的损失也更重。</p>
+    <p class="lead">把资金平分到美国十二个行业，或只投商业设备、金融和能源，26 年的年化收益都在 9% 左右。市场承压时，三行业组合波动更大，遭遇严重亏损时损失也更重。</p>
     <div class="two">"""
     for i,(x,name) in enumerate([(a,'A　十二行业等权'),(b,'B　三行业等权')]):
-        head+=f"""<div class="card {'alt' if i else ''}"><h3>{name}</h3><div class="num"><b>{pct(x['cagr'])}</b> <small>年化收益</small></div><div class="sub">最大回撤 <strong>{pct(x['mdd'])}</strong>　·　{x['recovered'][:4]} 年 1 月收复前高</div></div>"""
+        head+=f"""<div class="card {'alt' if i else ''}"><h3>{name}</h3><div class="num"><b>{pct(x['cagr'])}</b> <small>年化收益</small></div><div class="sub">最大回撤 <strong>{pct(x['mdd'])}</strong>　·　{pd.Timestamp(x['recovered']).year} 年 {pd.Timestamp(x['recovered']).month} 月收复前高</div></div>"""
     head+=f"""</div><div class="row section"><h3>市场压力越大，两个组合的波动相差越多</h3>{legend}</div>
     <p class="sub">各市场状态下的年化波动率，数值越大代表涨跌越剧烈。右侧为 B 减 A。</p>{bars()}
-    <p>高压期，B 的波动率比 A 高 {inf['vol']['high']*100:.2f} 个百分点。换成倍数看，平静期和高压期的 B 都约为 A 的 1.23 倍。两个组合的波动同步放大，让原有差距更明显。</p>
+    <p>从平静到高压，B 高于 A 的幅度从 <b>{inf['vol']['low']*100:.2f}</b> 增至 <b>{inf['vol']['high']*100:.2f} 个百分点</b>。两种环境下，B 的波动率都约为 A 的 1.23 倍。两组波动同步放大，原有的差距随之拉大。</p>
     <h2>如果投入 10 万美元，差距意味着什么？</h2>
-    <p>按日初各持有 10 万美元估算，在高压期各自最差的 5% 交易日里，A 日均损失约 <b>{s['high']['a']['es']*100000:,.0f} 美元</b>，B 约 <b>{s['high']['b']['es']*100000:,.0f} 美元</b>。这些是尾部平均损失，单日仍可能亏得更多。</p>
-    <p>两组都在 2009 年 3 月 9 日跌到谷底。若在各自 2007 年的高点投入资金，持有 B 的人需要比持有 A 的人多等约两年，才第一次回到原来的资产水平。</p>
-    <div class="box"><h3>决策建议　先看能承受的损失和等待时间，再看收益</h3>
-    <p>有明确用款日期的投资者，应把高压日亏损和恢复时间纳入筛选。全部 220 种三行业搭配中，有 {len(matched)} 种的年化收益与 A 相差不超过 0.5 个百分点，其中仅 {int((matched.widen>0).sum())} 种的波动差上升。B 是事后选出的突出案例，行业数量本身无法判断风险。</p></div>"""
+    <p>按日初各有 10 万美元估算，高压期各自最差的 5% 交易日里，A 平均每天损失 <b>{s['high']['a']['es']*100000:,.0f} 美元</b>，B 损失 <b>{s['high']['b']['es']*100000:,.0f} 美元</b>。两组各取 {tail_n} 天，只有 {overlap} 天重合。单日损失仍可能更高。</p>
+    <p>两组都在 2009 年 3 月 9 日跌到谷底。若在各自 2007 年的高点买入，持有 B 的投资者要多等约两年才回本。若有明确用款日期，这段等待尤其重要。</p>
+    <div class="box"><h3>筛选组合时，先看能承受的损失和等待时间</h3>
+    <p>在年化收益与 A 相差不超过 0.5 个百分点的 {len(matched)} 种三行业搭配中，从平静到高压，有 {farther} 种与 A 的波动率距离拉大，但只有 {signed} 种的「三行业减 A」差值上升。有些搭配本来就比 A 平稳，高压时优势更大。B 是事后选出的案例，单看行业数量无法判断风险。</p></div>"""
     return page(0,'',head)
 
 def paths():
-    ret=pd.read_csv('data/returns.csv',index_col=0,parse_dates=True)
     nav=(ret[['a','b']]+1).cumprod()
-    dd=(nav/nav.cummax()-1).loc['2007':'2013'].resample('ME').last()
+    dd=(nav/nav.cummax().clip(lower=1)-1).loc['2007':'2013'].resample('ME').last()
     x=lambda i:48+i*610/(len(dd)-1)
     y=lambda d:17-224*d
     svg='<svg width="677" height="189" style="font:12px Arial;fill:#5b727b">'
@@ -119,20 +137,20 @@ def paper():
     <p class="sub">日收益按权重求和，逐日复利后按 26 个日历年折算。年化波动率为样本标准差乘 √252。夏普比率用超额日收益的均值除以其标准差再乘 √252。主表未扣税费。</p>
     <div class="row section"><h3>金融危机及其后的回撤路径（月末）</h3>{legend}</div>
     <figure>{paths()}</figure>
-    <p>回撤取净值相对截至当日历史峰值的跌幅。图中圆点标记首次收复危机前各自峰值的月份。两组在 2009 年 3 月 9 日同日触底，B 的最大回撤多出 {100*(a['mdd']-b['mdd']):.2f} 个百分点，恢复时间晚了约两年。</p>
+    <p>折线只取每月最后一个交易日的回撤。最大回撤和首次收复前高均按日净值计算，圆点标记收复月份。两组在 2009 年 3 月 9 日同日触底，B 的最大回撤多出 {100*(a['mdd']-b['mdd']):.2f} 个百分点，恢复时间晚了约两年。</p>
     <h2>为什么使用滞后状态？</h2>
-    <p>用前一日 VIX 分组，避免以当日冲击定义压力。SQL 只向前查找已知观测再取滞后，持仓不随状态变化。回撤按连续净值计算，避免拼接不连续的高压日期。</p>"""
-    second=f"""<div class="kicker">02　/　CONDITIONAL RISK</div><h1>绝对风险差扩大，相对倍率基本稳定</h1>
-    <p class="lead">设 H 为前一日 VIX ≥ 25 的高压日，L 为 VIX &lt; 15 的平静日。中间状态保留在全期分析中。核心检验比较同一状态内的风险差，再衡量这个差值从 L 到 H 变化多少。</p>
+    <p>用前一交易日的 VIX 收盘值分组，避免以当日冲击定义压力。SQL 只取截至相应日期的最新观测。持仓不随状态变化，回撤按连续净值计算，避免拼接不相邻的高压日期。</p>"""
+    second=f"""<div class="kicker">02　/　CONDITIONAL RISK</div><h1>波动率相差更多，B 与 A 的比值基本稳定</h1>
+    <p class="lead">按前一交易日收盘的 VIX 分组，达到 25 为高压日 H，低于 15 为平静日 L。比较各状态内 B 减 A 的有符号风险差，再衡量这一差值从平静到高压的变化。</p>
     <div class="formula">D(s) = 风险(B, s) − 风险(A, s)　　　Δ = D(H) − D(L)　　　原假设为 Δ = 0</div>
     {table(['分组','交易日','A 年化波动','B 年化波动','A 单日 ES95','B 单日 ES95'],[[n,s[k]['a']['n'],*[pct(s[k][p][t]) for t in ['vol','es'] for p in 'ab']] for n,k in zip(['平静','常态','高压'],['low','mid','high'])])}
-    <p class="sub">单日 ES95 为每组各自最差 5% 日收益的均值取负，天数向上取整。平静与高压组分别有 105 与 63 个尾部观测。年化只统一波动单位，不假定市场状态持续一年。</p>
+    <p class="sub">单日 ES95 为各组合最差 5% 交易日的平均损失，天数向上取整。{len(stress):,} 个高压日中，两组各取 {tail_n} 天，仅 {overlap} 天重合。因此 ES95 差衡量各自极端损失的差异，不能当作同一批日期的平均亏损差。</p>
     <h2>按日期配对的区块重抽样</h2>
-    <p>从日历上有放回地抽取连续 20 日区块，末尾接回开头。收益与原有状态标签同步移动，保留共同冲击和短期波动聚集。每次截取 6,539 天，重复 3,000 次，报告第 2.5 和 97.5 百分位。表中差值单位为百分点，倍率行采用高压值除以平静值。</p>
+    <p>有放回地抽取连续 20 个交易日，样本末尾接回开头。收益与状态标签同步移动，保留共同冲击和短期波动聚集。每次取 {len(ret):,} 天，重复 3,000 次，报告第 2.5 和 97.5 百分位。差值以百分点计，倍率的变化用高压值除以平静值。</p>
     {table(['指标','平静','高压','变化','95% 区间'],[[n,pp(inf[k]['low']),pp(inf[k]['high']),pp(inf[k]['estimate']),ci(inf[k])] for k,n in [('vol','波动率差'),('es','单日 ES95 差')]]+[['波动倍率 B / A',*[f"{x:.3f}" for x in [inf['ratio']['low'],inf['ratio']['high'],inf['ratio']['estimate']]],' 至 '.join(f'{x:.3f}' for x in inf['ratio']['ci'])]])}
     <p>波动差与尾损差的区间均在零之上。倍率变化区间覆盖 1，这与两组波动同比例放大的解释相容。高压样本集中于少数危机，20 日区块可能无法保留更长周期的依赖关系。</p>
-    <h2>关键反证与不确定性</h2>
-    <p>全期年化收益差为 {pp(inf['cagr']['estimate'])} 个百分点，95% 区间为 {ci(inf['cagr'])} 个百分点，远超 ±0.50 的筛选容差。上述区间均以 A、B 名单固定为条件，未校正案例选择或多重比较。第 4 页改用全部组合和时间切分检验外推范围。</p>"""
+    <h2>收益相近的证据有多强？</h2>
+    <p>全期年化收益差为 {pp(inf['cagr']['estimate'])} 个百分点，95% 区间为 {ci(inf['cagr'])} 个百分点，超出 ±0.50 的筛选容差。两者历史收益相近，无法据此证明长期预期收益等价。所有区间均以 A、B 名单固定为条件，未校正案例选择或多重比较。第 4 页进一步检验结论的适用范围。</p>"""
     shift=s['shift']
     rows=[[n,*[pp(shift[key][t] if key else shift['b'][t]-shift['a'][t]) for t in ['scale','dependence','total']]] for key,n in zip(['a','b',None],['A 十二行业','B 三行业','B − A'])]
     factors=f['factors']
@@ -142,25 +160,28 @@ def paper():
     <div class="formula">V(d, R) = √[ (w ⊙ d)ᵀ R (w ⊙ d) ]　　d 为各行业年化波动率向量，R 为相关矩阵。</div>
     <p>从平静状态出发，先替换 d 再替换 R，并按相反顺序重复。把每个因素在两条路径上的边际变化取平均，即两因素 Shapley 分解。两项之和严格等于该组合的波动变化。下表按百分点展示，计算先于舍入。</p>
     {table(['高压减平静','行业波动率贡献','相关性贡献','波动率变化'],rows,2)}
-    <p>相关性上升给 A 增加了更多波动，抵消了约 0.59 个百分点的差距。该分解描述观察到的协方差变化，不代表改变某个行业权重会产生相同的因果效应。</p>
+    <p>相关性上升给 A 增加了更多波动，抵消了约 {100*(shift['a']['dependence']-shift['b']['dependence']):.2f} 个百分点的差距。该分解描述观察到的协方差变化，不代表改变某个行业权重会产生相同的因果效应。</p>
     <h2>谁在承担风险？</h2>
     <p>按欧拉分解，行业风险占比为 wᵢ(Σw)ᵢ / (wᵀΣw)。高压期，金融、能源、商业设备分别承担 B 的 {pct(s['high']['b']['contributions']['Money'])}、{pct(s['high']['b']['contributions']['Enrgy'])}、{pct(s['high']['b']['contributions']['BusEq'])}。取风险占比平方和的倒数，A 和 B 分别相当于 {s['high']['a']['effective']:.2f} 和 {s['high']['b']['effective']:.2f} 个均匀贡献的行业。该数字不度量独立风险源的数量。</p>
     <h2>控制规模与价值后，B 仍更敏感于市场</h2>
-    {table(['三因子载荷','A','B','差值','HAC 95% 区间'],[[n,*[f"{factors[k][v]:.3f}" for v in ['a','b','estimate']],' 至 '.join(f'{x:.3f}' for x in factors[k]['ci'])] for k,n in [('market','市场'),('smb','规模'),('hml','价值')]])}
+    {table(['三因子载荷','A','B','差值','HAC 95% 区间'],[[n,*[f"{round(factors[k][v],3) or 0:.3f}" for v in ['a','b','estimate']],' 至 '.join(f'{x:.3f}' for x in factors[k]['ci'])] for k,n in [('market','市场'),('smb','规模'),('hml','价值')]])}
     <p class="sub">分别将两组日超额收益及其差值对市场超额收益、SMB、HML 与截距回归。差值使用 Newey–West 20 阶稳健标准误。日截距差的区间覆盖零，风险暴露差异无法解读为超额回报能力。</p>"""
     r=u[u.names=='NoDur|Shops|Hlth'].iloc[0]
+    case=matched.loc[matched.names=='Enrgy|BusEq|Money']
+    rank=(f"第 {int(matched.widen.rank(ascending=False).loc[case.index[0]])} 名"
+          if len(case) else '未入选')
+    before='入选' if 'Enrgy|BusEq|Money' in early.names.values else '未入选'
     rows=[]
     for tol in [.0025,.005,.01]:
         group=u[u.gap_cagr.abs()<=tol]
-        rows.append([f'±{100*tol:.2f}',len(group),sum(group.gap_high>0),sum(group.widen>0),pp(group.widen.median())])
-    early=u[u.early_matched]
+        rows.append([f'±{100*tol:.2f}',len(group),sum(group.gap_high>0),*gap_counts(group)])
     costs=impl[(impl.rebalance=='monthly')&(impl.bps==10)].set_index('portfolio')
     fourth=f"""<div class="kicker">04　/　EXTERNAL VALIDITY</div><h1>三行业组合的风险并不总是更高</h1>
-    <p class="lead">将 220 种三行业搭配按年化收益与 A 的距离筛选。波动差为三行业组合减 A，负值趋近零也算差值上升。单位为百分点。</p>
-    {table(['收益容差','组合数','高压时波动高于 A','波动差上升','差值变化中位数'],rows,1)}
-    <p>按主容差，B 的波动差上升幅度在 {len(matched)} 组中排第 3。反例是非耐用品、零售服务与医疗等权，年化收益 {pct(r.cagr)}，高压波动率仅 {pct(r.high)}，比 A 低 {-100*r.gap_high:.2f} 个百分点。持有数量相同也能得到相反的结论。</p>
+    <p class="lead">按年化收益与 A 的距离筛选 {len(u)} 种搭配。设 D 为三行业组合波动率减 A 的波动率。比较平静和高压时的 D 及其绝对值 |D|。前者保留方向，后者只看两者相距多远。</p>
+    {table(['容差（百分点）','组合数','高压时波动高于 A','D 上升','|D| 扩大'],rows,1)}
+    <p>按主容差，有符号差值上升的有 <b>{signed}/{len(matched)}</b>，绝对距离扩大的有 <b>{farther}/{len(matched)}</b>。B 的差值变化排{rank}。非耐用品、零售服务和医疗等权组合的 D 从 {pp(r.gap_low)} 降至 {pp(r.gap_high)} 个百分点，波动低于 A，距离反而扩大。</p>
     <h2>把挑选与检验分到两个时段</h2>
-    <p>按 ±0.50 个百分点筛选，2000–2012 年有 {len(early)} 组入选，B 未入选。锁定名单后，2013–2025 年有 {sum(early.late_widen>0)} 组波动差上升，{sum(early.late_matched)} 组仍满足收益条件。这项复核仍受研究者已见历史的影响。</p>
+    <p>2000–2012 年按 ±0.50 个百分点选出 {len(early)} 组，B {before}。冻结名单，在 2013–2025 年复核。有符号差值上升 <b>{late_signed}/{len(early)}</b>，绝对距离扩大 <b>{late_farther}/{len(early)}</b>，仅 {sum(early.late_matched)} 组仍满足收益条件。时间切分仍受事后选择影响。</p>
     <h2>市场定义和危机年份是否主导结果？</h2>
     {table(['对照口径','平静 / 高压天数','波动差变化','尾损差变化'],[[c['label'] if i>2 else 'VIX 界限 '+str(c['cutoffs'][0])+' / '+str(c['cutoffs'][1]),' / '.join(map(str,c['n'])),pp(c['vol']),pp(c['es'])] for i,c in enumerate(f['checks']) if i in [1,2,3,4,7]])}
     <p class="sub">差值单位为百分点。10 年期美债收益率滞后两日再取 63 日变化，持平日不入方向组。改用 5 日或 60 日区块后，主案例波动差变化的 95% 区间仍在零以上。</p>

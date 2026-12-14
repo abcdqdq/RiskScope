@@ -14,14 +14,32 @@ const paths={
  close:'M5 5l14 14M5 19 19 5'
 };
 const icon=(k,w=17)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-const names=['非耐用品','耐用品','制造','能源','化工','商业设备','电信','公用事业','零售服务','医疗','金融','其他'];
-const keys=['a','b','m'], labels=['十二行业等权','三行业等权','美国股市'], colors=[A,B,M];
+let english=location.hash==='#en'||(location.hash!=='#zh'&&!navigator.language.startsWith('zh'));
+const L=(zh,en)=>english?en:zh;
+let names,labels,tabs,states;
+function language(){
+ document.documentElement.lang=L('zh-CN','en');
+ document.title='RiskScope · '+L('组合风险研究','Portfolio risk across market regimes');
+ names=english?['Non-durables','Durables','Manufacturing','Energy','Chemicals','Business equipment','Telecom','Utilities','Retail & services','Health','Finance','Other']:['非耐用品','耐用品','制造','能源','化工','商业设备','电信','公用事业','零售服务','医疗','金融','其他'];
+ labels=L(['十二行业等权','三行业等权','美国股市'],['12 industries','3 industries','US market']);
+ states=L(['平静','常态','高压'],['Calm','Normal','Stress']);
+ tabs=L(['风险总览','市场状态','风险归因','组合检验'],['Overview','Regimes','Attribution','Portfolios']);
+ $('actions').innerHTML=`<button onclick="toggleLanguage()" id="language">${L('EN','中文')}</button>
+   <button onclick="about()">${icon('info')}${L('研究说明','Methods')}</button>
+   <button class="primary" onclick="report()">${icon('file')}${L('下载简报','Report')}</button>`;
+ document.querySelector('footer').innerHTML=`<span>${L('数据来源','Sources')}　Kenneth R. French Data Library　/　Cboe　/　FRED</span><span>${L('美元名义毛收益　·　历史模拟仅供研究','Gross USD returns · Historical simulation for research only')}</span>`;
+}
+function toggleLanguage(){
+ english=!english;
+ language();render();
+}
+const keys=['a','b','m'], colors=[A,B,M];
 const fmt=(x,d=2)=>x.toFixed(d).replace('-','−'), pct=x=>fmt(x*100)+'%', pp=x=>(x>0?'+':'')+fmt(x*100), nfmt=n=>n.toLocaleString('en-US');
 const mean=x=>x.reduce((s,v)=>s+v,0)/x.length;
 function cov(x,y){let a=mean(x),b=mean(y);return x.reduce((s,v,i)=>s+(v-a)*(y[i]-b),0)/(x.length-1)}
 const sd=x=>Math.sqrt(cov(x,x)), vol=x=>sd(x)*Math.sqrt(252), es=x=>-mean(x.slice().sort((a,b)=>a-b).slice(0,Math.ceil(.05*x.length)));
 const dot=(i,t)=>`<span class="name"><i class="dot ${keys[i]}"></i>${t||labels[i]}</span>`;
-const legend=()=>`<div class="legend">${dot(0,'A · 十二行业等权')}${dot(1,'B · 三行业等权')}</div>`;
+const legend=()=>`<div class="legend">${dot(0,'A · '+labels[0])}${dot(1,'B · '+labels[1])}</div>`;
 const seg=(labels,p,key)=>`<div class="segment">${labels.map((l,i)=>`<button aria-pressed="${i===p}" class="${i===p?'on':''}" onclick="change('${key}',${i})">${l}</button>`).join('')}</div>`;
 const line=(x,y,u,v,c='guide')=>`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" class="${c}"/>`;
 const txt=(x,y,t,a='middle',c='')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${t}</text>`;
@@ -35,21 +53,21 @@ function tip(e,html){
 }
 function hide(){ $('tip').hidden=true }
 const dates=[[2000,2025],[2000,2012],[2013,2025],[2007,2013],[2020,2025],[2022,2025]];
-const state={page:0,range:0,mode:0,metric:0,group:0,port:0,tol:1,rate:0,market:false};
+const state={page:0,range:0,measure:0,mode:0,metric:0,group:0,port:0,tol:1,rate:0,market:false};
 const preview=DB.preview;
 const db=(DB.rows||[]).map(([date,a,b,m,rf,v,dy,...ind])=>({date,a,b,m,rf,v,dy,ind,year:+date.slice(0,4)}));
-const tabs=['风险总览','市场状态','风险归因','组合检验'];
+
 function change(key,v){state[key]=v;render()}
 function go(i){change('page',i);window.scrollTo(0,0)}
 function title(t,p,actions=''){return `<div class="title row"><div><h1>${t}</h1><div class="desc">${p}</div></div><div class="line">${actions}</div></div>`}
 function rangeSelect(){
- return `<label class="select">${icon('calendar')}<select aria-label="分析区间" onchange="change('range',+this.value)">${dates.map(([a,b],i)=>`<option value="${i}" ${i===state.range?'selected':''}>${a} – ${b}${i===0?'　全样本':''}</option>`).join('')}</select>${icon('down')}</label>`;
+ return `<label class="select">${icon('calendar')}<select aria-label="${L('分析区间','Analysis period')}" onchange="change('range',+this.value)">${dates.map(([a,b],i)=>`<option value="${i}" ${i===state.range?'selected':''}>${a} – ${b}${i===0?L('　全样本',' · Full period'):''}</option>`).join('')}</select>${icon('down')}</label>`;
 }
-function downloadBtn(t='导出数据'){if(preview && state.page!==3)return "";return `<button class="btn" onclick="download()">${icon('download')}${t}</button>`}
+function downloadBtn(t=L('导出数据','Export CSV')){if(preview && state.page!==3)return "";return `<button class="btn" onclick="download()">${icon('download')}${t}</button>`}
 function download(){
  let rows,filename;
  if(state.page===3){
-  rows=[['industries','cagr','vol','low','high','gap_change','matched'],...universe().map(r=>[r.names.join('|'),r.cagr,r.vol,r.low,r.high,r.delta,+r.ok])];
+  rows=[['industries','cagr','vol','low','high','gap_change','magnitude_change','matched'],...universe().map(r=>[r.names.join('|'),r.cagr,r.vol,r.low,r.high,r.delta,r.distance,+r.ok])];
   filename='universe';
  }else{
   const rowsInView=state.page===0?sample():state.page===2?groups(db)[state.group]:byRate();
@@ -72,7 +90,7 @@ function stats(f,k){
 function conditional(f){
  return groups(f).slice(1).map(g=>({n:g.length,vals:keys.map(k=>{let r=g.map(x=>x[k]);return {vol:vol(r),es:es(r),worst:Math.min(...r)}})}))
 }
-const states=['平静','常态','高压'],cuts=['VIX < 15','15 ≤ VIX < 25','VIX ≥ 25'];
+const cuts=['VIX < 15','15 ≤ VIX < 25','VIX ≥ 25'];
 function bars(id,g,metric,h=246){
  let el=$(id),w=el.clientWidth,mob=w<355,base=h-32,top=25;
  let max=Math.max(...g.flatMap(x=>x.vals.map(y=>y[metric]))),unit=max>.15?.1:.02,cap=Math.ceil(max/unit)*unit;
@@ -93,7 +111,7 @@ function bars(id,g,metric,h=246){
  el.innerHTML=svg(w,h,s);
  el.querySelectorAll('[data-i]').forEach(rect=>{
   let i=+rect.dataset.i,{n,vals}=g[i];
-  rect.onpointermove=e=>tip(e,`<b>${states[i]} · ${cuts[i]}</b><br>${nfmt(n)} 个交易日${vals.slice(0,2).map((v,k)=>`<div class="row">${dot(k)}<b>${pct(v[metric])}</b></div>`).join('')}B − A　${pp(vals[1][metric]-vals[0][metric])} 个百分点`);
+  rect.onpointermove=e=>tip(e,`<b>${states[i]} · ${cuts[i]}</b><br>${nfmt(n)} ${L('个交易日','trading days')}${vals.slice(0,2).map((v,k)=>`<div class="row">${dot(k)}<b>${pct(v[metric])}</b></div>`).join('')}B − A　${pp(vals[1][metric]-vals[0][metric])} ${L('个百分点','pp')}`);
  });el.onpointerleave=hide;
 }
 function timeChart(f,series){
@@ -126,44 +144,59 @@ function timeChart(f,series){
   tip(e,'<b>'+f[i].date+'</b>'+(preview?'':'　VIX₋₁ '+fmt(f[i].v))+values.map((v,j)=>`<div class="row">${dot(j)}<b>${m?pct(v[i]):fmt(v[i],3)+'×'}</b></div>`).join(''));
  };el.onpointerleave=()=>{hide();$('cross').innerHTML=''};
 }
+function tailOverlap(f){
+ const stress=f.filter(x=>x.v>=25), count=Math.ceil(stress.length*.05);
+ const bottom=k=>stress.slice().sort((x,y)=>x[k]-y[k]).slice(0,count);
+ const dates=new Set(bottom('a').map(r=>r.date));
+ return {count,common:bottom('b').filter(r=>dates.has(r.date)).length}
+}
 function overview(){
  const view=preview?.ranges[state.range];
  const f=view?view.dates.map(date=>({date,year:+date.slice(0,4)})):sample();
  const s=view?view.series:keys.map(k=>stats(f,k)),g=view?view.g:conditional(f),m=state.mode;
  let gap=i=>g[i].vals[1].vol-g[i].vals[0].vol;
- let cards=[['复合年化收益','trend','cagr'],['年化波动率','wave','vol'],['最大回撤','fall','md'],['尾部日均损失','shield','es']].map(([name,ic,k])=>
- `<section class="panel kpi"><div class="row">${name}${icon(ic,19)}</div><div class="nums">${s.slice(0,2).map((v,j)=>`<div><div class="num ${keys[j]}">${fmt(v[k]*100)}<small>%</small></div>${dot(j,j?'B 三行业':'A 十二行业')}</div>`).join('')}</div></section>`).join('');
- $('page').innerHTML=title('组合风险总览','十二行业等权 vs. 商业设备、金融与能源等权　·　美股日频　·　'+nfmt(view?.days??f.length)+' 个交易日'+(preview?'　·　预览曲线仅显示月末值':''),rangeSelect()+downloadBtn())+
+ const stamp=preview?L('月末值','Month-end'):L('每日值','Daily');
+ const caption=[
+   L('期初净值为 1，计入股息再投资。','Growth of $1 with dividends reinvested.'),
+   preview?L('最大回撤按每日收盘计算，月末曲线可能错过月中谷底。','Daily closes determine max drawdown. Month-end points can miss a mid-month trough.'):L('回撤相对区间内此前最高净值计算。','Drawdown from the running peak in the selected period.'),
+   L('过去 63 个交易日的日收益标准差，按 252 天年化。','Trailing 63-day volatility, annualised using 252 trading days.')
+ ][m];
+ const tail=preview?view.tail:tailOverlap(f);
+ let cards=[['复合年化收益','trend','cagr'],['年化波动率','wave','vol'],['最大回撤','fall','md'],['尾部日均损失','shield','es']].map(([name,ic,k],i)=>
+ `<section class="panel kpi"><div class="row">${L(name,['Annualised return','Volatility','Max drawdown','Daily ES 95%'][i])}${icon(ic,19)}</div><div class="nums">${s.slice(0,2).map((v,j)=>`<div><div class="num ${keys[j]}">${fmt(v[k]*100)}<small>%</small></div>${dot(j,j?L('B 三行业','B · 3 ind.'):L('A 十二行业','A · 12 ind.'))}</div>`).join('')}</div></section>`).join('');
+ $('page').innerHTML=title(L('组合风险总览','Portfolio risk overview'),L('十二行业等权 vs. 商业设备、金融与能源等权　·　','Equal weights in 12 US industries vs. business equipment, finance and energy · ')+nfmt(view?.days??f.length)+L(' 个交易日　·　指标按日计算',' trading days · Daily risk metrics'),rangeSelect()+downloadBtn())+
  `<div class="cards">${cards}</div>
  <div class="duo"><section class="panel">
- <div class="row"><h2>${['累计净值','历史回撤','滚动年化波动率'][m]}</h2>${seg(['净值','回撤','波动率'],m,'mode')}</div>
- <div class="legend" style="margin-top:14px">${legend()}<button class="name" style="color:${state.market?M:'#637982'}" onclick="change('market',${!state.market})" aria-pressed="${state.market}">${state.market?'− 隐藏美股基准':'+ 美股基准'}</button></div>
+ <div class="row"><h2>${L(['累计净值','历史回撤','滚动年化波动率'],['Growth of $1','Drawdown','Rolling volatility'])[m]} <span class="stamp">${stamp}</span></h2>${seg(L(['净值','回撤','波动率'],['Growth','Drawdown','Volatility']),m,'mode')}</div>
+ <div class="legend" style="margin-top:14px">${legend()}<button class="name" style="color:${state.market?M:'#637982'}" onclick="change('market',${!state.market})" aria-pressed="${state.market}">${state.market?L('− 隐藏美股基准','− US market'):L('+ 美股基准','+ US market')}</button></div>
  <div class="plot" id="timeline"></div>
- <div class="note chartfoot">${['期初净值为 1，曲线计入股息再投资。','回撤表示相对区间内此前最高净值的跌幅。','取过去 63 个交易日的日收益标准差，按 252 天年化。'][m]}　${view?.start??f[0].date} — ${f.at(-1).date}</div></section>
- <section class="panel"><div class="row"><h2>不同市场状态下的风险</h2>${seg(['波动率','尾损'],state.metric,'metric')}</div>
+ <div class="note chartfoot">${caption} ${preview&&m===1?'':(view?.start??f[0].date)+' — '+f.at(-1).date}</div></section>
+ <section class="panel"><div class="row"><h2>${L('不同市场状态下的风险','Risk by regime')}</h2>${seg(L(['波动率','尾损'],['Volatility','ES 95%']),state.metric,'metric')}</div>
  <div style="margin-top:14px">${legend()}</div>
- <div class="plot" id="bars"></div><div class="note chartfoot">按前一交易日 VIX 分组　·　${state.metric?'最差 5% 交易日的平均损失':'年化波动率'}（%）</div></section></div>`+
- hint(`从平静到高压，B 与 A 的波动率差从 ${pp(gap(0))} 变为 ${pp(gap(2))} 个百分点`,
- `B 相对 A 的年化收益差为 ${pp(s[1].cagr-s[0].cagr)} 个百分点。高压期最差的 5% 交易日中，A 平均亏损 ${pct(g[2].vals[0].es)}，B 平均亏损 ${pct(g[2].vals[1].es)}。`,'全样本状态分析')+
- `<section class="panel"><div class="row"><h2>从下跌到收复前高</h2><span class="note">区间内最大回撤事件</span></div>
- ${table(['投资组合','累计收益','夏普比率','最大回撤','前高日期','谷底日期','首次收复前高'],s.map((v,i)=>[dot(i),pct(v.total),fmt(v.sr),pct(v.md),v.peak,v.trough,v.rec]))}</section>`;
+ <div class="plot" id="bars"></div><div class="note chartfoot">${L('按前一交易日 VIX 分组','Prior close VIX')} · ${state.metric?L('各自最差 5% 交易日的平均损失','Mean loss on each portfolio’s worst 5% of days'):L('年化波动率','Annualised volatility')} (%)</div></section></div>`+
+ hint(L(`从平静到高压，B 与 A 的波动率差从 ${pp(gap(0))} 变为 ${pp(gap(2))} 个百分点`,
+ `The volatility gap (B − A) moved from ${pp(gap(0))} pp in calm markets to ${pp(gap(2))} pp under stress`),
+ L(`高压期各自最差的 5% 交易日中，A 平均亏损 ${pct(g[2].vals[0].es)}，B 平均亏损 ${pct(g[2].vals[1].es)}。两组各有 ${tail.count} 个尾部交易日，其中 ${tail.common} 天重合。`,
+ `On each portfolio’s worst 5% of stress days, A lost ${pct(g[2].vals[0].es)} on average and B lost ${pct(g[2].vals[1].es)}. The two sets of ${tail.count} days overlapped on ${tail.common} dates.`),L('全样本状态分析','Full sample'))+
+ `<section class="panel"><div class="row"><h2>${L('从下跌到收复前高','Peak, trough and recovery')}</h2><span class="note">${L('区间内最大回撤事件 · 按日计算','Worst drawdown in this period · Daily closes')}</span></div>
+ ${table(L(['投资组合','累计收益','夏普比率','最大回撤','前高日期','谷底日期','首次收复前高'],['Portfolio','Total return','Sharpe','Max drawdown','Peak','Trough','Recovered']),s.map((v,i)=>[dot(i),pct(v.total),fmt(v.sr),pct(v.md),v.peak==='期初'?L('期初','Start'):v.peak,v.trough,v.rec==='期末尚未收复'?L('期末尚未收复','Unrecovered'):v.rec]))}</section>`;
  timeChart(f,s.slice(0,state.market?3:2));bars('bars',g,state.metric?'es':'vol')
 }
 function regime(){
  const f=byRate(),g=preview?preview.rates[state.rate]:conditional(f),inf=DB.inference.main;
  const gap=(i,k)=>g[i].vals[1][k]-g[i].vals[0][k];
  const ratio=i=>g[i].vals[1].vol/g[i].vals[0].vol;
- $('page').innerHTML=title('市场状态与风险差','2000 – 2025　·　前一日 VIX 衡量市场压力，十年期美债收益率近 63 日变化衡量利率方向',seg(['全部利率环境','利率上行','利率下行'],state.rate,'rate')+downloadBtn())+
- `<div class="pair">${['年化波动率','尾部日均损失'].map((t,i)=>`<section class="panel"><div class="row"><h2>${t}（%）</h2>${legend()}</div><div class="plot" id="reg${i}"></div></section>`).join('')}</div>`+
- hint('从平静到高压，年化波动率差变化 '+pp(gap(2,'vol')-gap(0,'vol'))+' 个百分点',
- `B 与 A 的波动率之比从 ${fmt(ratio(0),3)} 变为 ${fmt(ratio(2),3)}。同一时期，两者的尾部日均损失差变化 ${pp(gap(2,'es')-gap(0,'es'))} 个百分点。`,'查看风险来源',2)+
- `<div class="stack"><section class="panel"><div class="row"><h2>各状态下的风险对照</h2><span class="note">${nfmt(g.reduce((n,o)=>n+o.n,0))} 个交易日 · 差值按未舍入的 B − A 计算</span></div>
- ${table(['市场状态','交易日','A 波动率','B 波动率','波动差 (百分点)','A 尾损','B 尾损','尾损差 (百分点)'],g.map(({n,vals:v},i)=>[states[i]+'　'+cuts[i],nfmt(n),pct(v[0].vol),pct(v[1].vol),pp(gap(i,'vol')),pct(v[0].es),pct(v[1].es),pp(gap(i,'es'))]))}</section>
- <section class="panel"><h2>波动差的变化有多可靠？</h2><p class="desc">以下检验固定使用 2000 – 2025 全样本，不随利率筛选变化。每次成组抽取连续 20 个交易日，重复 3,000 次。</p>
- ${table(['从平静到高压','平静','高压','变化估计','95% 区间'],['vol','es','ratio'].map((k,i)=>{let o=inf[k],format=i===2?x=>fmt(x,3):pp;return [['波动率差（百分点）','尾损差（百分点）','波动率之比（高压 ÷ 平静）'][i],format(o.low),format(o.high),format(o.estimate),o.ci.map(format).join(' 至 ')]}))}
- <p class="note chartfoot">绝对差扩大，但波动倍率的变化区间覆盖 1。数据与两个组合的风险同步放大相容。区间以固定持仓为条件，未校正事后选取案例的影响。</p></section>
- <section class="panel"><h2>改变分组和样本，结论是否一致？</h2><p class="desc">下表显示高压差减平静差，单位为百分点。</p>
- ${table(['检验口径','平静低于 / 高压不低于','平静 / 高压天数','波动率差变化','尾损差变化'],DB.inference.checks.map(c=>[c.label,c.cutoffs.join(' / '),c.n.join(' / '),pp(c.vol),pp(c.es)]))}</section></div>`;
+ $('page').innerHTML=title(L('市场状态与风险差','Risk across market regimes'),L('2000 – 2025　·　前一日 VIX 衡量市场压力，十年期美债收益率近 63 日变化衡量利率方向','2000–2025 · Prior VIX close and 63-day change in the US 10-year Treasury yield'),seg(L(['全部利率环境','利率上行','利率下行'],['All rates','Rising','Falling']),state.rate,'rate')+downloadBtn())+
+ `<div class="pair">${L(['年化波动率','尾部日均损失'],['Annualised volatility','Daily expected shortfall']).map((t,i)=>`<section class="panel"><div class="row"><h2>${t} (%)</h2>${legend()}</div><div class="plot" id="reg${i}"></div></section>`).join('')}</div>`+
+ hint(L('从平静到高压，年化波动率差变化 ','Change in the volatility gap from calm to stress　')+pp(gap(2,'vol')-gap(0,'vol'))+L(' 个百分点',' pp'),
+ L(`B 与 A 的波动率之比从 ${fmt(ratio(0),3)} 变为 ${fmt(ratio(2),3)}。同一时期，两者的尾部日均损失差变化 ${pp(gap(2,'es')-gap(0,'es'))} 个百分点。`,`The B/A volatility ratio moved from ${fmt(ratio(0),3)} to ${fmt(ratio(2),3)}. The gap in daily expected shortfall changed by ${pp(gap(2,'es')-gap(0,'es'))} pp.`),L('查看风险来源','Risk drivers'),2)+
+ `<div class="stack"><section class="panel"><div class="row"><h2>${L("各状态下的风险对照","Risk by regime")}</h2><span class="note">${nfmt(g.reduce((n,o)=>n+o.n,0))} ${L("个交易日 · 差值按未舍入的 B − A 计算","trading days · B − A before rounding")}</span></div>
+ ${table(L(['市场状态','交易日','A 波动率','B 波动率','波动差 (百分点)','A 尾损','B 尾损','尾损差 (百分点)'],['Regime','Days','Vol. A','Vol. B','Vol. gap (pp)','ES A','ES B','ES gap (pp)']),g.map(({n,vals:v},i)=>[states[i]+'　'+cuts[i],nfmt(n),pct(v[0].vol),pct(v[1].vol),pp(gap(i,'vol')),pct(v[0].es),pct(v[1].es),pp(gap(i,'es'))]))}</section>
+ <section class="panel"><h2>${L("波动差的变化有多可靠？","How precise are the estimates?")}</h2><p class="desc">${L("以下检验固定使用 2000 – 2025 全样本，不随利率筛选变化。每次成组抽取连续 20 个交易日，重复 3,000 次。","All rates, 2000–2025. We resampled 20-day blocks 3,000 times, keeping both portfolios together.")}</p>
+ ${table(L(['从平静到高压','平静','高压','变化估计','95% 区间'],['Calm to stress','Calm','Stress','Change','95% interval']),['vol','es','ratio'].map((k,i)=>{let o=inf[k],format=i===2?x=>fmt(x,3):pp;return [L(['波动率差（百分点）','尾损差（百分点）','波动率之比（高压 ÷ 平静）'],['Volatility gap (pp)','ES gap (pp)','B/A volatility ratio (stress ÷ calm)'])[i],format(o.low),format(o.high),format(o.estimate),o.ci.map(format).join(L(' 至 ',' to '))]}))}
+ <p class="note chartfoot">${L("绝对差扩大，但波动倍率的变化区间覆盖 1。数据与两个组合的风险同步放大相容。区间以固定持仓为条件，未校正事后选取案例的影响。","The gap in percentage points rose. The interval for the ratio change includes 1, consistent with proportional increases in both portfolios. These intervals condition on the chosen holdings and omit selection uncertainty.")}</p></section>
+ <section class="panel"><h2>${L("改变分组和样本，结论是否一致？","Sensitivity to definitions and sample periods")}</h2><p class="desc">${L("下表显示高压差减平静差，单位为百分点。","Stress minus calm gaps, in percentage points (pp).")}</p>
+ ${table(L(['检验口径','平静低于 / 高压不低于','平静 / 高压天数','波动率差变化','尾损差变化'],['Specification','VIX thresholds (< / ≥)','Calm / stress days','Vol. gap change','ES gap change']),DB.inference.checks.map((c,i)=>[L(c.label,['Full sample','Stricter thresholds','Wider calm and stress groups','Rising 10Y yield','Falling 10Y yield','2000–2012','2013–2025','Excluding 2008, 2009 and 2020'][i]),c.cutoffs.join(' / '),c.n.join(' / '),pp(c.vol),pp(c.es)]))}</section></div>`;
  bars('reg0',g,'vol',235);bars('reg1',g,'es',235)
 }
 function attribution(){
@@ -171,67 +204,95 @@ function attribution(){
  const strips=c.sort((x,y)=>y[1]-x[1]).map(([name,q])=>`<div class="strip"><span>${names[DB.ind.indexOf(name)]}</span><div class="track"><div style="width:${100*q/c[0][1]}%;background:${colors[state.port]}"></div></div><b>${pct(q)}</b></div>`).join('');
  let grid='<div></div>'+labels.map((_,i)=>'<div>'+(i+1)+'</div>').join('');
  v.corr.forEach((r,i)=>{grid+='<div>'+(i+1)+' '+labels[i]+'</div>'+r.map((x,j)=>`<div title="${labels[i]} / ${labels[j]}　${fmt(x,4)}" style="background:rgba(0,121,111,${Math.max(.03,x*x)});color:${x>.71?'white':'#173b42'}">${i===j?'1':fmt(x)}</div>`).join('')});
- $('page').innerHTML=title('风险归因','2000 – 2025　·　'+nfmt(v.n)+' 个交易日　·　行业风险贡献与相关性',seg(['所有状态',...states],state.group,'group')+downloadBtn())+
- `<div class="row" style="margin-bottom:17px;flex-wrap:wrap">${seg(['A 十二行业等权','B 三行业等权'],state.port,'port')}<span class="note">每个行业资金权重 ${pct(1/n)}</span></div>
- <div class="three">${[['行业间平均相关系数',fmt(v.mean_corr,3),'越接近 1，行业越倾向于同步涨跌'],['有效风险贡献行业数',fmt(v.effective),'衡量风险贡献的均匀度，上限为 '+n],['市场敏感度 β',fmt(v.beta,3),'美国股票市场自身的 β 为 1']].map(([t,y,h])=>`<section class="panel"><p>${t}</p><div class="big ${k}">${y}</div><p class="note">${h}</p></section>`).join('')}</div>
- <div class="duo"><section class="panel"><h2>行业收益相关矩阵</h2><div class="desc">皮尔逊相关系数　·　颜色越深，正相关越强</div><div class="scroller"><div class="matrix ${n===3?'short':''}" style="grid-template-columns:80px repeat(${n},1fr)">${grid}</div></div></section>
- <section class="panel"><h2>各行业对波动率的贡献</h2><div class="desc">按风险贡献占比排序　·　合计 100%</div><div style="margin-top:20px">${strips}</div></section></div>`+
- hint('风险分配均匀，行业仍可能一起下跌',`从平静到高压，${labelsOf(k)}的行业间平均相关系数从 ${fmt(DB.summary.low[k].mean_corr)} 升至 ${fmt(DB.summary.high[k].mean_corr)}。有效行业数接近持有数量只代表风险分配均匀，不能保证风险相互独立。`,'检验其他组合',3)+
- `<section class="panel"><h2>等额资金是否承担了等量风险？</h2>${table(['组合','行业数','年化波动率','平均相关系数','最大单行业贡献','有效行业数','市场 β'],[s.a,s.b].map((o,i)=>[dot(i),Object.keys(o.contributions).length,pct(o.vol),fmt(o.mean_corr,3),pct(Math.max(...Object.values(o.contributions))),fmt(o.effective),fmt(o.beta,3)]))}<p class="note chartfoot">行业风险占比 = 行业权重 × 行业与组合的协方差 ÷ 组合方差。有效行业数为各行业风险占比平方和的倒数。市场 β 按组合与美国股市收益的协方差除以市场方差计算。</p></section>
- <section class="panel" style="margin-top:18px"><h2>风险差扩大，来自行业波动还是行业间相关性？</h2>
- <div class="desc">固定比较平静与高压两组，轮流替换各行业波动率和相关矩阵，取两种替换顺序的平均贡献。单位为百分点。</div>
- ${table(['波动率变化','行业自身波动变化','行业相关性变化','合计'],['a','b','gap'].map((key,i)=>[i===2?'B − A':dot(i),...['scale','dependence','total'].map(j=>pp(i===2?DB.summary.shift.b[j]-DB.summary.shift.a[j]:DB.summary.shift[key][j]))]))}
- <p class="note chartfoot">高压时两组行业的相关性都上升，但它对 A 的波动影响更大，部分抵消了 B 所持行业自身波动上升带来的额外差距。这项分解只描述风险变化，无法证明因果关系。</p></section>`
+ $('page').innerHTML=title(L('风险归因','Risk attribution'),'2000 – 2025　·　'+nfmt(v.n)+L(' 个交易日　·　行业风险贡献与相关性',' trading days · Risk contributions and correlations'),seg([L('所有状态','All'),...states],state.group,'group')+downloadBtn())+
+ `<div class="row" style="margin-bottom:17px;flex-wrap:wrap">${seg(L(['A 十二行业等权','B 三行业等权'],['A · 12 industries','B · 3 industries']),state.port,'port')}<span class="note">${L('每个行业资金权重','Capital per industry')} ${pct(1/n)}</span></div>
+ <div class="three">${[[L('行业间平均相关系数','Mean pairwise correlation'),fmt(v.mean_corr,3),L('越接近 1，行业越倾向于同步涨跌','Closer to 1 means stronger co-movement')],[L('有效风险贡献行业数','Effective industry count'),fmt(v.effective),L('衡量风险贡献的均匀度，上限为 ','Maximum with equal risk shares · ')+n],[L('市场敏感度 β','Market beta'),fmt(v.beta,3),L('美国股票市场自身的 β 为 1','The US market has a beta of 1')]].map(([t,y,h])=>`<section class="panel"><p>${t}</p><div class="big ${k}">${y}</div><p class="note">${h}</p></section>`).join('')}</div>
+ <div class="duo"><section class="panel"><h2>${L("行业收益相关矩阵","Industry correlations")}</h2><div class="desc">${L("皮尔逊相关系数　·　颜色越深，正相关越强","Pearson coefficients · Darker cells indicate stronger positive correlation")}</div><div class="scroller"><div class="matrix ${n===3?'short':''}" style="grid-template-columns:${english?110:80}px repeat(${n},1fr)">${grid}</div></div></section>
+ <section class="panel"><h2>${L("各行业对波动率的贡献","Contributions to volatility")}</h2><div class="desc">${L("按风险贡献占比排序　·　合计 100%","Risk shares, ranked · Total 100%")}</div><div style="margin-top:20px">${strips}</div></section></div>`+
+ hint(L('风险分配均匀，行业仍可能一起下跌','Even risk shares can hide common exposure'),L(`从平静到高压，${labelsOf(k)}的行业间平均相关系数从 ${fmt(DB.summary.low[k].mean_corr)} 升至 ${fmt(DB.summary.high[k].mean_corr)}。有效行业数接近持有数量只代表风险分配均匀，不能保证风险相互独立。`,`Average correlation in ${k.toUpperCase()} rose from ${fmt(DB.summary.low[k].mean_corr)} to ${fmt(DB.summary.high[k].mean_corr)}. A high effective count indicates even risk contributions. Industries can still move together.`),L('检验其他组合','Compare portfolios'),3)+
+ `<section class="panel"><h2>${L("等额资金是否承担了等量风险？","Do equal weights mean equal risk?")}</h2>${table(L(['组合','行业数','年化波动率','平均相关系数','最大单行业贡献','有效行业数','市场 β'],['Portfolio','Industries','Volatility','Mean correlation','Largest risk share','Effective count','Market β']),[s.a,s.b].map((o,i)=>[dot(i),Object.keys(o.contributions).length,pct(o.vol),fmt(o.mean_corr,3),pct(Math.max(...Object.values(o.contributions))),fmt(o.effective),fmt(o.beta,3)]))}<p class="note chartfoot">${L("行业风险占比 = 行业权重 × 行业与组合的协方差 ÷ 组合方差。有效行业数为各行业风险占比平方和的倒数。市场 β 按组合与美国股市收益的协方差除以市场方差计算。","Risk share equals weight times covariance with the portfolio divided by portfolio variance. The effective count is the reciprocal sum of squared risk shares. Market beta is covariance with the US market divided by market variance.")}</p></section>
+ <section class="panel" style="margin-top:18px"><h2>${L("风险差扩大，来自行业波动还是行业间相关性？","What drove the change in the gap?")}</h2>
+ <div class="desc">${L("固定比较平静与高压两组，轮流替换各行业波动率和相关矩阵，取两种替换顺序的平均贡献。单位为百分点。","Calm to stress, in pp. We replace industry volatilities and correlations in both orders and average their contributions.")}</div>
+ ${table(L(['波动率变化','行业自身波动变化','行业相关性变化','合计'],['Volatility change','Industry volatility','Correlations','Total']),['a','b','gap'].map((key,i)=>[i===2?'B − A':dot(i),...['scale','dependence','total'].map(j=>pp(i===2?DB.summary.shift.b[j]-DB.summary.shift.a[j]:DB.summary.shift[key][j]))]))}
+ <p class="note chartfoot">${L("高压时两组行业的相关性都上升，但它对 A 的波动影响更大，部分抵消了 B 所持行业自身波动上升带来的额外差距。这项分解只描述风险变化，无法证明因果关系。","Correlations rose in both portfolios. This raised volatility more for A, partly offsetting the extra volatility of B’s individual industries. The decomposition is descriptive.")}</p></section>`
 }
 function labelsOf(k){return k==='a'?'十二行业组合':'三行业组合'}
 const tolerances=[.0025,.005,.01];
 function universe(){
  const s=DB.summary;
- return DB.universe.map(r=>({...r,delta:(r.high-s.high.a.vol)-(r.low-s.low.a.vol),ok:Math.abs(r.cagr-s.full.a.cagr)<=tolerances[state.tol],
- b:r.names.join()==='Enrgy,BusEq,Money',label:r.names.map(k=>names[DB.ind.indexOf(k)]).join(' · ')})).sort((a,b)=>b.delta-a.delta)
+ return DB.universe.map(r=>{
+  const calm=r.low-s.low.a.vol,stress=r.high-s.high.a.vol;
+  const delta=stress-calm,distance=Math.abs(stress)-Math.abs(calm);
+  return {...r,delta,distance,score:state.measure?distance:delta,
+   ok:Math.abs(r.cagr-s.full.a.cagr)<=tolerances[state.tol],
+   b:r.names.join()==='Enrgy,BusEq,Money',label:r.names.map(k=>names[DB.ind.indexOf(k)]).join(' · ')};
+ }).sort((a,b)=>b.score-a.score)
 }
 function compare(){
+ const split=DB.holdout;
  const u=universe(),inside=u.filter(r=>r.ok),rank=inside.findIndex(r=>r.b)+1,ref=DB.summary.full.a.cagr,t=tolerances[state.tol];
- $('page').innerHTML=title('组合检验','2000 – 2025　·　从 12 个行业任选 3 个，比较全部 220 种等权搭配',seg(['±0.25','±0.50','±1.00'].map(v=>v+' 个百分点'),state.tol,'tol')+downloadBtn())+
- `<div class="three">${[['年化收益接近 A',inside.length+' / 220','匹配范围 '+pct(ref-t)+' 至 '+pct(ref+t)],['波动差上升',inside.filter(r=>r.delta>0).length+' / '+inside.length,'高压时相对 A 的有符号差值上升'],['案例 B 的排名',rank+' / '+inside.length,'按波动差变化从高到低排列']].map(([l,v,n])=>`<section class="panel"><p>${l}</p><div class="big">${v}</div><p class="note">${n}</p></section>`).join('')}</div>
- <section class="panel" style="margin-bottom:18px"><div class="row"><h2>收益与风险差的变化</h2><div class="legend">${dot(0,'收益匹配')}${dot(1,'案例 B')}${dot(2,'其余组合')}</div></div>
- <div class="desc">纵轴为波动差变化（百分点）　·　正值表示高压时的波动率差高于平静时</div><div class="plot" id="scatter"></div>
- <p class="note chartfoot">横轴为复合年化收益率。阴影区以 A 的收益为中心，宽度由上方容差决定。指向散点可查看行业构成。</p></section>`+
- hint('同样持有三个行业，风险也可能低于十二行业组合',`在匹配组合中，${inside.filter(r=>r.high<DB.summary.high.a.vol).length} 个组合的高压波动率低于 A。各组合共享行业和交易日，这些比例仅描述历史分布。`)+
- `<section class="panel"><h2>收益匹配的组合明细</h2><div class="desc">高压差 − 平静差 = (三行业高压波动率 − A 高压波动率) − (三行业平静波动率 − A 平静波动率)</div>
- ${table(['行业搭配','年化收益','平静波动率','高压波动率','波动差变化 (百分点)'],inside.map((r,i)=>[(i+1)+'　'+(r.b?'<b class="b">B　'+r.label+'</b>':r.label),pct(r.cagr),pct(r.low),pct(r.high),pp(r.delta)]),'scrollTable')}
- <p class="note chartfoot">时间切分复核　·　固定采用 ±0.50 个百分点，在 2000 – 2012 年选出 36 组，2013 – 2025 年有 16 组波动差上升，仅 5 组仍符合收益条件。B 未通过早期筛选。全期匹配是事后比较，不能直接作为选股规则。</p></section>`;
+ const signed=L('有符号差上升','Signed gap rose'),absolute=L('绝对差距扩大','Distance grew');
+ const heading=state.measure?L('绝对差距变化','change in distance'):L('有符号差变化','change in signed gap');
+ const definition=state.measure?
+  L('纵轴 = |高压差| − |平静差|。正值意味着两组波动率相距更远，无论哪一组风险更高。','Vertical axis = |stress gap| − |calm gap|. Positive values mean the volatilities moved further apart, regardless of which was higher.'):
+  L('纵轴 = 高压差 − 平静差。正值意味着三行业组合的波动率增幅超过 A。','Vertical axis = stress gap − calm gap. Positive values mean volatility increased more for the three-industry portfolio than for A.');
+ const cards=[
+  [L('年化收益接近 A','Return matches'),inside.length+' / 220',pct(ref-t)+' – '+pct(ref+t)],
+  [signed,inside.filter(r=>r.delta>0).length+' / '+inside.length,L('三行业组合的波动率增幅超过 A','Volatility rose more than A’s')],
+  [absolute,inside.filter(r=>r.distance>0).length+' / '+inside.length,L('与 A 的波动率相距更远','Further from A in either direction')]
+ ];
+ $('page').innerHTML=title(L('组合检验','Portfolio comparisons'),L('2000 – 2025　·　12 个行业中任选 3 个，按与 A 的年化收益差筛选','2000–2025 · Filter all 220 triples by their annualised return relative to A'),
+  seg(['±0.25','±0.50','±1.00'].map(v=>v+L(' 个百分点',' pp')),state.tol,'tol')+downloadBtn())+
+ `<div class="three">${cards.map(([l,v,n])=>`<section class="panel"><p>${l}</p><div class="big">${v}</div><p class="note">${n}</p></section>`).join('')}</div>
+ <section class="panel" style="margin-bottom:18px">
+ <div class="row"><h2>${L('收益与风险差的变化','Returns and risk gaps')}</h2>${seg(L(['有符号差','绝对差距'],['Signed gap','Distance']),state.measure,'measure')}</div>
+ <div class="desc">${definition}</div>
+ <div class="row chartfoot"><div class="legend">${dot(0,L('收益匹配','Matched'))}${dot(1,L('案例 B','Case B'))}${dot(2,L('其余组合','Other'))}</div>
+ <strong class="b" id="rank">${L('案例 B 排名','B ranks')}　${rank||'—'} / ${inside.length}</strong></div>
+ <div class="plot" id="scatter"></div>
+ <p class="note chartfoot">${L('横轴为复合年化收益率，阴影为匹配区间。纵轴以百分点计，波动率差均用三行业组合减 A。指向散点可查看行业构成。','The horizontal axis shows CAGR. Shading marks the selected return band. Gaps equal three-industry volatility minus A, in percentage points (pp). Hover or tap a point for details.')}</p></section>`+
+ hint(L('方向与距离回答不同的问题','Direction and distance answer different questions'),L('例如，波动率差从 −3 变为 −1 个百分点，有符号差上升了 2 个百分点，绝对差距却缩小了 2 个百分点。各组合共享行业和交易日，计数只描述历史分布。','If the gap moves from −3 pp to −1 pp, it rises by 2 pp while the distance shrinks by 2 pp. These portfolios share industries and trading days. Counts describe the historical sample.'))+
+ `<section class="panel"><h2>${L('收益匹配的组合明细','Return-matched portfolios')}</h2><div class="desc">${L('按','Sorted by ')}${heading}${L('从大到小排列',' in descending order')}</div>
+ ${table(L(['行业搭配','年化收益','平静波动率','高压波动率','有符号差变化 (百分点)','绝对差距变化 (百分点)'],['Industries','CAGR','Calm vol.','Stress vol.','Signed change (pp)','Distance change (pp)']),inside.map((r,i)=>[(i+1)+'　'+(r.b?'<b class="b">B　'+r.label+'</b>':r.label),pct(r.cagr),pct(r.low),pct(r.high),pp(r.delta),pp(r.distance)]),'scrollTable')}
+ <p class="note chartfoot">${L(`时间切分复核　·　固定采用 ±0.50 个百分点，2000 – 2012 年选出 ${split.count} 组。2013 – 2025 年有 ${split.signed} 组有符号差上升，${split.absolute} 组绝对差距扩大，${split.matched} 组仍符合收益条件。B ${split.case?'通过':'未通过'}早期筛选。全期匹配是事后比较。`,`Time split · At ±0.50 pp, ${split.count} portfolios qualified in 2000–2012. In 2013–2025, ${split.signed} saw the signed gap rise, ${split.absolute} moved further from A and ${split.matched} still matched returns. B ${split.case?'qualified':'did not qualify'} in the early period. The full-period match is retrospective.`)}</p></section>`;
  let el=$('scatter'),w=el.clientWidth,h=310,l=39,r=w-18,base=h-32;
  let min=Math.floor(Math.min(...u.map(x=>x.cagr*100))),max=Math.ceil(Math.max(...u.map(x=>x.cagr*100)));
- let limit=Math.ceil(Math.max(...u.map(x=>Math.abs(x.delta*100)))/2)*2;
+ let limit=Math.ceil(Math.max(...u.map(x=>Math.abs(x.score*100)))/2)*2;
  const X=x=>l+(r-l)*(x*100-min)/(max-min),Y=y=>16+(base-16)*(limit-y*100)/limit/2;
  let s=`<rect x="${X(ref-t)}" y="16" width="${X(ref+t)-X(ref-t)}" height="${base-16}" fill="#e8f6f2"/>`+line(X(ref),16,X(ref),base,'axis');
  for(let v=-limit;v<=limit;v+=2)s+=line(l,Y(v/100),r,Y(v/100),v?'guide':'axis')+txt(l-9,Y(v/100)+4,v,'end');
  for(let v=min;v<=max;v+=w<480?2:1)s+=txt(X(v/100),h-8,v+'%');
- s+=u.map((d,i)=>`<circle data-i="${i}" cx="${X(d.cagr)}" cy="${Y(d.delta)}" fill="${d.b?B:d.ok?A:M}" fill-opacity="${d.ok?.93:.38}" stroke="white" stroke-width="1" r="${d.b?7:w<480?3.7:5}"/>`).join('');
+ s+=u.map((d,i)=>`<circle data-i="${i}" cx="${X(d.cagr)}" cy="${Y(d.score)}" fill="${d.b?B:d.ok?A:M}" fill-opacity="${d.ok?.93:.38}" stroke="white" stroke-width="1" r="${d.b?7:w<480?3.7:5}"/>`).join('');
  el.innerHTML=svg(w,h,s);let b=el.querySelector('[data-i="'+u.findIndex(r=>r.b)+'"]');b.parentNode.append(b);
- el.querySelectorAll('circle').forEach(e=>{e.onpointermove=ev=>{let d=u[+e.dataset.i];tip(ev,`<b>${d.label}</b><br>年化收益　${pct(d.cagr)}<br>波动率　${pct(d.low)} → ${pct(d.high)}<br>波动差变化　${pp(d.delta)} 个百分点`)};e.onpointerleave=hide})
+ el.querySelectorAll('circle').forEach(e=>{e.onpointermove=ev=>{let d=u[+e.dataset.i];tip(ev,`<b>${d.label}</b><br>${L('年化收益','CAGR')}　${pct(d.cagr)}<br>${L('波动率','Volatility')}　${pct(d.low)} → ${pct(d.high)}<br>${heading}　${pp(d.score)} ${L('个百分点','pp')}`)};e.onpointerleave=hide;e.onclick=e.onpointermove})
 }
 function about(){
- $('aboutBody').innerHTML=`<div class="row"><h2>研究说明</h2><button onclick="$('about').close()" aria-label="关闭">${icon('close',23)}</button></div>
+ $('aboutBody').innerHTML=`<div class="row"><h2>${L("研究说明","Research methods")}</h2><button onclick="$('about').close()" aria-label="${L('关闭','Close')}">${icon('close',23)}</button></div>
+ ${english?`
+ <h3>Portfolios</h3><p>A holds all 12 US industries in equal weights. B holds business equipment (including software), finance and energy. Both rebalance daily using value-weighted industry returns. Results are gross of costs and taxes, in USD. The US market benchmark adds the risk-free return to the market excess return.</p>
+ <h3>Risk measures</h3><p>CAGR compounds over complete calendar years. Volatility is the daily sample standard deviation times √252. Drawdown measures the fall from the running peak. Daily expected shortfall (ES 95%) averages losses over each portfolio’s own worst 5% of days, rounding the count up. Sharpe uses daily excess returns and annualises with √252. Differences are in percentage points (pp).</p>
+ <h3>Regimes and filters</h3><p>Calm means yesterday’s VIX close was below 15. Stress begins at 25. The 10-year yield is lagged two trading days and compared with 63 sessions earlier. Flat days enter the all-rates view only. The date filter applies to Overview only. CSV returns are decimals. ${preview?'This preview has month-end chart points. Run python run.py --download locally for daily charts.':''}</p>
+ <h3>Limitations</h3><p>B was selected after observing returns. Historical proximity does not establish long-run equivalence. Industry mix and count change together, so the comparison cannot isolate a causal effect.</p>`:`
  <h3>比较对象</h3><p>组合 A 每日等权配置美国 12 个行业。组合 B 每日等权配置商业设备（含计算机与软件）、金融和能源。行业内部按市值加权。美股基准为市场超额收益加无风险收益。2000 – 2025 共 26 个完整年度，按美元名义毛收益计算，不扣交易成本和税费。</p>
  <h3>如何阅读指标</h3><p>复合年化收益由期末净值按完整年数开方后减 1 得到。日收益样本标准差乘 √252 得到年化波动率。最大回撤保留负号。尾部日均损失（ES95）为各自最差 5% 交易日平均收益取负，天数向上取整。夏普比率为日超额收益均值除以其标准差再乘 √252。</p>
  <h3>状态与样本</h3><p>前一交易日 VIX 收盘低于 15 为平静，达到 25 为高压，其余为常态。十年期美债收益率滞后两日，再与 63 个交易日前相比，持平日仅计入全部环境。总览的日期筛选仅作用于总览，其他页面固定完整研究期。CSV 中收益均为小数。${preview?" 本预览使用月末曲线和汇总数据。可在本地运行 python run.py --download 生成日频完整版。":""}</p>
- <h3>推断边界</h3><p>B 是观察历史收益后挑出的案例。事后收益相近无法证明未来收益等效。市场状态用于事后描述，行业数量与行业构成同时变化，无法识别单一因果关系。</p>
- <h3>公开原始数据</h3><p><a target="_blank" rel="noopener" href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Kenneth R. French</a>　·　<a target="_blank" rel="noopener" href="https://www.cboe.com/tradable_products/vix/vix_historical_data/">Cboe VIX</a>　·　<a target="_blank" rel="noopener" href="https://fred.stlouisfed.org/series/DGS10">FRED DGS10</a></p>`;
+ <h3>推断边界</h3><p>B 是观察历史收益后挑出的案例。事后收益相近无法证明未来收益等效。市场状态用于事后描述，行业数量与行业构成同时变化，无法识别单一因果关系。</p>`}
+ <h3>${L("公开原始数据","Sources")}</h3><p><a target="_blank" rel="noopener" href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Kenneth R. French</a>　·　<a target="_blank" rel="noopener" href="https://www.cboe.com/tradable_products/vix/vix_historical_data/">Cboe VIX</a>　·　<a target="_blank" rel="noopener" href="https://fred.stlouisfed.org/series/DGS10">FRED DGS10</a></p>`;
  $('about').showModal();
 }
 function report(){
  const a=document.createElement('a');
- a.href=DB.pdf?'data:application/pdf;base64,'+DB.pdf:'data:text/html;base64,'+DB.brief;
- a.download=DB.pdf?'RiskScope-brief.pdf':'RiskScope-brief.html';a.click()
+ const pdf=english?DB.pdfEN:DB.pdf,html=english?DB.htmlEN:DB.brief;
+ a.href=pdf?'data:application/pdf;base64,'+pdf:'data:text/html;base64,'+html;
+ a.download=(english?'RiskScope-research-en':'RiskScope-brief')+(pdf?'.pdf':'.html');a.click()
 }
 function render(){
  hide();$('tabs').innerHTML=tabs.map((t,i)=>`<button onclick="go(${i})" class="${i===state.page?'on':''}" aria-pressed="${i===state.page}">${t}</button>`).join('');
  [overview,regime,attribution,compare][state.page]()
 }
-$('actions').innerHTML=`<button onclick="about()">${icon('info')}研究说明</button><button class="primary" onclick="report()">${icon('file')}下载简报</button>`;
+language();
 let timer;
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(render,130)});
 window.addEventListener('scroll',hide);
+window.addEventListener('pointerdown',hide);
 render();

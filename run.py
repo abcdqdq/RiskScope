@@ -19,6 +19,7 @@ def main():
     execute('universe.py')
     execute('-m','unittest','discover','-s','tests','-v')
     execute('reports.py',*(['--pdf'] if args.pdf else []))
+    execute('reports_en.py',*(['--pdf'] if args.pdf else []))
     execute('dashboard.py')
     execute('preview.py')
     print('Dashboard ready:',root/'output/RiskScope.html')

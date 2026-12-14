@@ -27,7 +27,12 @@ def snapshot(df):
         series.append(dict(**stats,**risk(x,df.mkt),sr=stats['sharpe'],
                            nav=nav[last].round(6).tolist(),dd=dd[last].round(6).tolist(),
                            rolling=[float(v) if np.isfinite(v) else None for v in rolling[last]]))
-    return dict(series=series,g=states(df),days=len(df),start=df.index[0].strftime('%Y-%m-%d'),
+    stress=df[df.vix_lag>=25]
+    size=int(np.ceil(len(stress)*.05))
+    def tail_days(key):
+        return set(stress[key].nsmallest(size).index)
+    overlap=dict(count=size,common=len(tail_days('a') & tail_days('b')))
+    return dict(series=series,tail=overlap,g=states(df),days=len(df),start=df.index[0].strftime('%Y-%m-%d'),
                 dates=df.index[last].strftime('%Y-%m-%d').tolist())
 
 
